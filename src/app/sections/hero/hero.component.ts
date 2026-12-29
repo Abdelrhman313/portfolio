@@ -1,15 +1,13 @@
-import { NgIf } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   ElementRef,
   NgZone,
   OnDestroy,
-  QueryList,
-  ViewChild,
-  ViewChildren,
+  signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { Subscription, take } from 'rxjs';
 
@@ -29,7 +27,7 @@ type RequestIdle = (callback: () => void) => number;
 @Component({
   selector: 'app-hero',
   standalone: true,
-  imports: [NgIf, IconComponent, SectionObserverDirective, ShaderBackgroundComponent, SplineSceneComponent],
+  imports: [IconComponent, SectionObserverDirective, ShaderBackgroundComponent, SplineSceneComponent],
   templateUrl: './hero.component.html',
   styleUrls: ['./hero.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,19 +40,20 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   readonly scrollProgress = { value: 0 };
 
   isDesktop: boolean;
-  splineReady = false;
+  /** Whether the Spline robot has been mounted (idle-first). */
+  readonly splineReady = signal(false);
 
-  @ViewChild('section', { static: true }) private section!: ElementRef<HTMLElement>;
-  @ViewChild('bg', { static: true }) private bg!: ElementRef<HTMLElement>;
-  @ViewChild('wrap', { static: true }) private wrap!: ElementRef<HTMLElement>;
-  @ViewChild('eyebrow', { static: true }) private eyebrow!: ElementRef<HTMLElement>;
-  @ViewChild('sub', { static: true }) private sub!: ElementRef<HTMLElement>;
-  @ViewChild('ctas', { static: true }) private ctas!: ElementRef<HTMLElement>;
-  @ViewChild('bar', { static: true }) private bar!: ElementRef<HTMLElement>;
-  @ViewChild('indicator', { static: true }) private indicator!: ElementRef<HTMLElement>;
-  @ViewChild('spotOuter', { static: true }) private spotOuter!: ElementRef<HTMLElement>;
-  @ViewChild('spotInner', { static: true }) private spotInner!: ElementRef<HTMLElement>;
-  @ViewChildren('titleLine') private titleLines!: QueryList<ElementRef<HTMLElement>>;
+  private readonly section = viewChild<ElementRef<HTMLElement>>('section');
+  private readonly bg = viewChild<ElementRef<HTMLElement>>('bg');
+  private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
+  private readonly eyebrow = viewChild<ElementRef<HTMLElement>>('eyebrow');
+  private readonly sub = viewChild<ElementRef<HTMLElement>>('sub');
+  private readonly ctas = viewChild<ElementRef<HTMLElement>>('ctas');
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+  private readonly indicator = viewChild<ElementRef<HTMLElement>>('indicator');
+  private readonly spotOuter = viewChild<ElementRef<HTMLElement>>('spotOuter');
+  private readonly spotInner = viewChild<ElementRef<HTMLElement>>('spotInner');
+  private readonly titleLines = viewChildren<ElementRef<HTMLElement>>('titleLine');
 
   private readonly subscriptions = new Subscription();
   private ctx?: gsap.Context;
@@ -62,7 +61,6 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
 
   constructor(
     private readonly zone: NgZone,
-    private readonly cdr: ChangeDetectorRef,
     private readonly media: MediaService,
     private readonly intro: IntroService,
   ) {
@@ -75,12 +73,11 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
     this.subscriptions.add(
       this.media.desktop.changes.subscribe((desktop) => {
         this.isDesktop = desktop;
-        this.cdr.markForCheck();
       }),
     );
 
     this.zone.runOutsideAngular(() => {
-      this.ctx = gsap.context(() => this.animateBar(reducedMotion), this.section.nativeElement);
+      this.ctx = gsap.context(() => this.animateBar(reducedMotion), this.section()!.nativeElement);
       this.bindSpotlight();
       if (!reducedMotion) this.scheduleSpline();
     });
@@ -92,17 +89,17 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
 
   /** The bottom bar and scroll cue fade in on their own schedule, preloader or not. */
   private animateBar(reducedMotion: boolean): void {
-    const indicator = this.indicator.nativeElement;
+    const indicator = this.indicator()!.nativeElement;
     gsap.set(indicator, { xPercent: -50 });
     if (reducedMotion) return;
-    gsap.from(this.bar.nativeElement, { opacity: 0, y: 6, duration: 0.6, delay: 1.8, ease: 'power3.out' });
+    gsap.from(this.bar()!.nativeElement, { opacity: 0, y: 6, duration: 0.6, delay: 1.8, ease: 'power3.out' });
     gsap.from(indicator, { opacity: 0, y: 8, duration: 0.6, delay: 1.8, ease: 'power1.out' });
     gsap.to(indicator, { y: 6, duration: 1, ease: 'sine.inOut', repeat: -1, yoyo: true, delay: 2.4 });
   }
 
   private reveal(reducedMotion: boolean): void {
-    const bg = this.bg.nativeElement;
-    const wrap = this.wrap.nativeElement;
+    const bg = this.bg()!.nativeElement;
+    const wrap = this.wrap()!.nativeElement;
 
     if (reducedMotion) {
       gsap.set(bg, { opacity: 1 });
@@ -123,7 +120,7 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
         opacity: 0.7,
         ease: 'none',
         scrollTrigger: {
-          trigger: this.section.nativeElement,
+          trigger: this.section()!.nativeElement,
           start: 'top top',
           end: 'bottom top',
           scrub: 1.1,
@@ -136,9 +133,9 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   }
 
   private revealText(reducedMotion: boolean): void {
-    const eyebrow = this.eyebrow.nativeElement;
-    const sub = this.sub.nativeElement;
-    const ctas = this.ctas.nativeElement;
+    const eyebrow = this.eyebrow()!.nativeElement;
+    const sub = this.sub()!.nativeElement;
+    const ctas = this.ctas()!.nativeElement;
     if (reducedMotion) {
       gsap.set([eyebrow, sub, ctas], { opacity: 1 });
       return;
@@ -146,9 +143,9 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
 
     // Every title line is split, including the one hidden at this breakpoint, so the
     // stagger keeps the reference's pause before the visible letters start.
-    const chars = this.titleLines
-      .toArray()
-      .flatMap(({ nativeElement }) => splitChars(nativeElement, { wrapWords: nativeElement.classList.contains('hero__line--mobile') }));
+    const chars = Array.from(this.titleLines()).flatMap((line) =>
+      splitChars(line.nativeElement, { wrapWords: line.nativeElement.classList.contains('hero__line--mobile') }),
+    );
 
     gsap
       .timeline({ delay: 0.5 })
@@ -162,11 +159,7 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   private scheduleSpline(): void {
     const timer = setTimeout(() => {
       const requestIdle = (window as Window & { requestIdleCallback?: RequestIdle }).requestIdleCallback;
-      const show = () =>
-        this.zone.run(() => {
-          this.splineReady = true;
-          this.cdr.markForCheck();
-        });
+      const show = () => this.zone.run(() => this.splineReady.set(true));
       if (requestIdle) requestIdle(show);
       else show();
     }, 600);
@@ -175,9 +168,9 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
 
   /** A soft terracotta glow that follows the pointer across the hero on a damped spring. */
   private bindSpotlight(): void {
-    const section = this.section.nativeElement;
-    const outer = this.spotOuter.nativeElement;
-    const inner = this.spotInner.nativeElement;
+    const section = this.section()!.nativeElement;
+    const outer = this.spotOuter()!.nativeElement;
+    const inner = this.spotInner()!.nativeElement;
     let targetX = 0;
     let targetY = 0;
     let x = 0;

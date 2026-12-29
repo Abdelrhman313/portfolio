@@ -31,13 +31,17 @@
       </div>
     </div>
     <div class="hero__right">
-      <app-spline-scene *ngIf="splineReady && isDesktop" [scene]="sceneUrl" />
+      @if (splineReady() && isDesktop) {
+        <app-spline-scene [scene]="sceneUrl" />
+      }
     </div>
   </div>
 
   <div class="hero__mobile-robot-box">
     <div class="hero__mobile-robot">
-      <app-spline-scene *ngIf="splineReady && !isDesktop" [scene]="sceneUrl" />
+      @if (splineReady() && !isDesktop) {
+        <app-spline-scene [scene]="sceneUrl" />
+      }
     </div>
   </div>
 

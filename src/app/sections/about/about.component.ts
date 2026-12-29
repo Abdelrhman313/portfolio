@@ -1,4 +1,3 @@
-import { NgFor, NgIf } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -7,8 +6,8 @@ import {
   NgZone,
   OnDestroy,
   QueryList,
-  ViewChild,
-  ViewChildren,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import { gsap, ScrollTrigger } from '../../core/gsap';
@@ -22,7 +21,7 @@ import { AvatarCardComponent } from './avatar-card.component';
 @Component({
   selector: 'app-about',
   standalone: true,
-  imports: [NgFor, NgIf, SectionHeadingComponent, TextRevealDirective, SectionObserverDirective, AvatarCardComponent],
+  imports: [SectionHeadingComponent, TextRevealDirective, SectionObserverDirective, AvatarCardComponent],
   templateUrl: './about.component.html',
   styleUrls: ['./about.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,10 +32,10 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
   readonly avatar = 'assets/images/avatar.webp';
   readonly headingLines = ['The Person', 'Behind the Code'];
 
-  @ViewChild('intro', { static: true }) private intro!: ElementRef<HTMLElement>;
-  @ViewChild('builtOn', { static: true }) private builtOn!: ElementRef<HTMLElement>;
-  @ViewChildren('highlight') private highlights!: QueryList<ElementRef<HTMLElement>>;
-  @ViewChildren('markerBar') private markerBars!: QueryList<ElementRef<HTMLElement>>;
+  private readonly intro = viewChild<ElementRef<HTMLElement>>('intro');
+  private readonly builtOn = viewChild<ElementRef<HTMLElement>>('builtOn');
+  private readonly highlights = viewChildren<ElementRef<HTMLElement>>('highlight');
+  private readonly markerBars = viewChildren<ElementRef<HTMLElement>>('markerBar');
 
   private ctx?: gsap.Context;
 
@@ -46,8 +45,8 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
   ) {}
 
   ngAfterViewInit(): void {
-    const highlights = this.highlights.map((ref) => ref.nativeElement);
-    const bars = this.markerBars.map((ref) => ref.nativeElement);
+    const highlights = this.highlights().map((ref) => ref.nativeElement);
+    const bars = this.markerBars().map((ref) => ref.nativeElement);
 
     if (this.media.reducedMotion.matches) {
       gsap.set(bars, { scaleX: 1 });
@@ -59,7 +58,7 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
         // Animating from `inherit` dips through transparent to terracotta and settles on
         // the paragraph colour — the same GSAP call (and result) as the reference.
         ScrollTrigger.create({
-          trigger: this.intro.nativeElement,
+          trigger: this.intro()!.nativeElement,
           start: 'top 80%',
           once: true,
           onEnter: () =>
@@ -77,7 +76,7 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
             duration: 0.55,
             ease: 'power3.out',
             stagger: 0.22,
-            scrollTrigger: { trigger: this.builtOn.nativeElement, start: 'top 88%', once: true },
+            scrollTrigger: { trigger: this.builtOn()!.nativeElement, start: 'top 88%', once: true },
           },
         );
       });

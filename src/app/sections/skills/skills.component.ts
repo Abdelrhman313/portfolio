@@ -1,4 +1,3 @@
-import { NgFor, NgIf } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -8,8 +7,9 @@ import {
   NgZone,
   OnDestroy,
   QueryList,
-  ViewChild,
-  ViewChildren,
+  signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { combineLatest, Subscription } from 'rxjs';
 
@@ -34,7 +34,7 @@ const BUBBLE = 48;
 @Component({
   selector: 'app-skills',
   standalone: true,
-  imports: [NgFor, NgIf, SectionHeadingComponent, SectionObserverDirective],
+  imports: [SectionHeadingComponent, SectionObserverDirective],
   templateUrl: './skills.component.html',
   styleUrls: ['./skills.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,11 +51,11 @@ export class SkillsComponent implements AfterViewInit, OnDestroy {
   readonly orbitLabel = `Orbiting skills diagram: ${SKILLS.map((s) => s.name).join(', ')}`;
 
   /** The orbit needs room and motion; otherwise the skills render as chips. */
-  orbitMode: boolean;
-  hovered: Skill | null = null;
+  readonly orbitMode = signal(false);
+  hovered = signal<Skill | null>(null);
 
-  @ViewChild('section', { static: true }) private section!: ElementRef<HTMLElement>;
-  @ViewChildren('orbit') private orbitEls!: QueryList<ElementRef<HTMLElement>>;
+  private readonly section = viewChild<ElementRef<HTMLElement>>('section');
+  private readonly orbitEls = viewChildren<ElementRef<HTMLElement>>('orbit');
 
   private readonly subscriptions = new Subscription();
   private ctx?: gsap.Context;
@@ -67,7 +67,7 @@ export class SkillsComponent implements AfterViewInit, OnDestroy {
     private readonly cdr: ChangeDetectorRef,
     private readonly media: MediaService,
   ) {
-    this.orbitMode = media.wide.matches && !media.reducedMotion.matches;
+    this.orbitMode.set(media.wide.matches && !media.reducedMotion.matches);
   }
 
   initialsOf(skill: Skill): string {
@@ -79,7 +79,7 @@ export class SkillsComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    const section = this.section.nativeElement;
+    const section = this.section()!.nativeElement;
     if (this.media.reducedMotion.matches) {
       section.style.opacity = '1';
     } else {
@@ -101,27 +101,26 @@ export class SkillsComponent implements AfterViewInit, OnDestroy {
     }
 
     this.startOrbit();
-    this.subscriptions.add(this.orbitEls.changes.subscribe(() => this.startOrbit()));
     this.subscriptions.add(
       combineLatest([this.media.wide.changes, this.media.reducedMotion.changes]).subscribe(([wide, reduced]) => {
         const orbit = wide && !reduced;
-        if (orbit === this.orbitMode) return;
-        this.orbitMode = orbit;
-        this.hovered = null;
+        if (orbit === this.orbitMode()) return;
+        this.orbitMode.set(orbit);
+        this.hovered.set(null);
         this.cdr.markForCheck();
       }),
     );
   }
 
   setHovered(skill: Skill | null): void {
-    this.hovered = skill;
+    this.hovered.set(skill);
   }
 
   /** Spins both rings with requestAnimationFrame, pausing while the pointer is over the diagram. */
   private startOrbit(): void {
     this.stopOrbit?.();
     this.orbitCtx?.revert();
-    const orbit = this.orbitEls.first?.nativeElement;
+    const orbit = this.orbitEls()[0]?.nativeElement;
     if (!orbit) return;
 
     this.zone.runOutsideAngular(() => {
@@ -130,7 +129,7 @@ export class SkillsComponent implements AfterViewInit, OnDestroy {
           gsap.fromTo(
             orbit,
             { scale: 0.85 },
-            { scale: 1, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: this.section.nativeElement, start: 'top 75%' } },
+            { scale: 1, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: this.section()!.nativeElement, start: 'top 75%' } },
           );
         });
       }
@@ -146,7 +145,7 @@ export class SkillsComponent implements AfterViewInit, OnDestroy {
 
       const place = () =>
         rings.forEach((ring) =>
-          ring.bubbles.forEach((bubble, i) => {
+          ring.bubbles.forEach((bubble: HTMLElement, i) => {
             const angle = ring.phase + (i / ring.bubbles.length) * Math.PI * 2;
             const x = ring.radius + ring.radius * Math.cos(angle) - BUBBLE / 2;
             const y = ring.radius + ring.radius * Math.sin(angle) - BUBBLE / 2;

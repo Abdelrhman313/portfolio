@@ -1,16 +1,15 @@
-import { NgFor } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ElementRef,
-  Input,
   NgZone,
   OnDestroy,
-  QueryList,
-  ViewChild,
-  ViewChildren,
+  input,
+  signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 
@@ -30,13 +29,13 @@ const GLOW_OUT_OPACITY_EASE = cubicBezier(0.25, 0.1, 0.35, 1);
 @Component({
   selector: 'app-site-nav',
   standalone: true,
-  imports: [NgFor, IconComponent],
+  imports: [IconComponent],
   templateUrl: './site-nav.component.html',
   styleUrls: ['./site-nav.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SiteNavComponent implements AfterViewInit, OnDestroy {
-  @Input({ required: true }) initials!: string;
+  readonly initials = input.required<string>();
 
   readonly items: NavItem[] = [
     { id: 'about', label: 'About', icon: 'user' },
@@ -46,11 +45,11 @@ export class SiteNavComponent implements AfterViewInit, OnDestroy {
     { id: 'contact', label: 'Contact', icon: 'mail' },
   ];
 
-  active: SectionId = 'hero';
+  readonly active = signal<SectionId>('hero');
 
-  @ViewChild('nav', { static: true }) private nav!: ElementRef<HTMLElement>;
-  @ViewChildren('item') private itemEls!: QueryList<ElementRef<HTMLElement>>;
-  @ViewChildren('indicator') private indicatorEls!: QueryList<ElementRef<HTMLElement>>;
+  private readonly nav = viewChild<ElementRef<HTMLElement>>('nav');
+  private readonly itemEls = viewChildren<ElementRef<HTMLElement>>('item');
+  private readonly indicatorEls = viewChildren<ElementRef<HTMLElement>>('indicator');
 
   private subscription?: Subscription;
   private cleanups: Array<() => void> = [];
@@ -63,17 +62,17 @@ export class SiteNavComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
-      this.itemEls.forEach(({ nativeElement }) => this.bindFlip(nativeElement));
+      this.itemEls().forEach(({ nativeElement }) => this.bindFlip(nativeElement));
 
-      const nav = this.nav.nativeElement;
+      const nav = this.nav()!.nativeElement;
       const onScroll = () => nav.classList.toggle('is-scrolled', window.scrollY > 48);
       window.addEventListener('scroll', onScroll, { passive: true });
       this.cleanups.push(() => window.removeEventListener('scroll', onScroll));
     });
 
-    this.subscription = this.activeSection.active$.subscribe((id) => {
-      const previous = this.active;
-      this.active = id;
+    this.subscription = this.activeSection.active$.subscribe((id: SectionId) => {
+      const previous = this.active();
+      this.active.set(id);
       this.cdr.markForCheck();
       this.zone.runOutsideAngular(() => this.moveIndicator(previous, id));
     });
@@ -115,7 +114,7 @@ export class SiteNavComponent implements AfterViewInit, OnDestroy {
   private moveIndicator(from: SectionId, to: SectionId): void {
     const indicator = (id: SectionId) => {
       const index = this.items.findIndex((item) => item.id === id);
-      return index < 0 ? undefined : this.indicatorEls.get(index)?.nativeElement;
+      return index < 0 ? undefined : this.indicatorEls()[index]?.nativeElement;
     };
     const previous = indicator(from);
     const next = indicator(to);

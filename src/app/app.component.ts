@@ -1,5 +1,4 @@
-import { NgIf } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 
 import { IntroService } from './core/intro.service';
 import { SmoothScrollService } from './core/smooth-scroll.service';
@@ -22,7 +21,6 @@ import { SkillsComponent } from './sections/skills/skills.component';
   selector: 'app-root',
   standalone: true,
   imports: [
-    NgIf,
     PreloaderComponent,
     ScrollProgressComponent,
     CustomCursorComponent,
@@ -39,16 +37,13 @@ import { SkillsComponent } from './sections/skills/skills.component';
   ],
   templateUrl: './app.component.html',
 })
-export class AppComponent implements OnInit {
+export class AppComponent {
   readonly profile = PROFILE;
-  showPreloader: boolean;
 
   constructor(
-    intro: IntroService,
+    public readonly intro: IntroService,
     private readonly smoothScroll: SmoothScrollService,
-  ) {
-    this.showPreloader = intro.showPreloader;
-  }
+  ) {}
 
   ngOnInit(): void {
     // Before any child hooks run, so the preloader can pause scrolling.

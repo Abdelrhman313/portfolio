@@ -1,16 +1,14 @@
-import { NgFor } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
+  computed,
   Component,
   ElementRef,
-  Input,
   NgZone,
-  OnChanges,
   OnDestroy,
-  QueryList,
-  ViewChildren,
+  input,
+  signal,
+  viewChildren,
 } from '@angular/core';
 
 import { gsap } from '../../core/gsap';
@@ -23,7 +21,7 @@ interface FooterLink extends Link {
 }
 
 // Brand marks (Simple Icons, CC0), drawn on a 24x24 grid.
-const BRAND_PATHS: Record<Brand, string> = {
+const BRAND_PATHS: Record<string, string> = {
   github:
     'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12',
   linkedin:
@@ -34,7 +32,7 @@ const BRAND_PATHS: Record<Brand, string> = {
     'M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z',
 };
 
-const BRAND_COLORS: Record<Brand, string> = {
+const BRAND_COLORS: Record<string, string> = {
   github: '#f5f0e8',
   linkedin: '#0a66c2',
   behance: '#1769ff',
@@ -44,44 +42,40 @@ const BRAND_COLORS: Record<Brand, string> = {
 @Component({
   selector: 'app-site-footer',
   standalone: true,
-  imports: [NgFor],
+  imports: [],
   templateUrl: './site-footer.component.html',
   styleUrls: ['./site-footer.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SiteFooterComponent implements OnChanges, AfterViewInit, OnDestroy {
-  @Input({ required: true }) socials!: Link[];
-  @Input({ required: true }) email!: string;
+export class SiteFooterComponent implements AfterViewInit, OnDestroy {
+  readonly socials = input.required<Link[]>();
+  readonly email = input.required<string>();
 
   readonly year = new Date().getFullYear();
   readonly paths = BRAND_PATHS;
   readonly colors = BRAND_COLORS;
-  hovered: string | null = null;
+  readonly hovered = signal<string | null>(null);
 
-  @ViewChildren('icon') private iconEls!: QueryList<ElementRef<HTMLElement>>;
+  /** Social links plus Gmail, derived from the current inputs. */
+  readonly links = computed(() => {
+    const brand = (label: string) => label.toLowerCase() as Brand;
+    return [
+      ...this.socials().map((link) => ({ ...link, brand: brand(link.label) })),
+      { label: 'Gmail', href: `mailto:${this.email()}`, brand: 'gmail' },
+    ];
+  });
+
+  private readonly iconEls = viewChildren<ElementRef<HTMLElement>>('icon');
   private cleanup?: () => void;
 
-  constructor(
-    private readonly zone: NgZone,
-    private readonly cdr: ChangeDetectorRef,
-  ) {}
-
-  links: FooterLink[] = [];
-
-  ngOnChanges(): void {
-    const brand = (label: string) => label.toLowerCase() as Brand;
-    this.links = [
-      ...this.socials.map((link) => ({ ...link, brand: brand(link.label) })),
-      { label: 'Gmail', href: `mailto:${this.email}`, brand: 'gmail' },
-    ];
-  }
+  constructor(private readonly zone: NgZone) { }
 
   ngAfterViewInit(): void {
-    this.iconEls.forEach(({ nativeElement }) => gsap.set(nativeElement, { y: -40, opacity: 0, filter: 'blur(2px)' }));
+    this.iconEls().forEach(({ nativeElement }) => gsap.set(nativeElement, { y: -40, opacity: 0, filter: 'blur(2px)' }));
     // Any click anywhere gives the floating icon a little pulse.
     this.zone.runOutsideAngular(() => {
       const pulse = () => {
-        const icon = this.iconFor(this.hovered);
+        const icon = this.iconFor(this.hovered());
         if (icon) gsap.fromTo(icon, { scale: 1 }, { keyframes: { scale: [1, 1.3, 1] }, duration: 0.3, ease: 'none' });
       };
       window.addEventListener('click', pulse);
@@ -90,9 +84,8 @@ export class SiteFooterComponent implements OnChanges, AfterViewInit, OnDestroy 
   }
 
   enter(label: string): void {
-    const previous = this.hovered;
-    this.hovered = label;
-    this.cdr.markForCheck();
+    const previous = this.hovered();
+    this.hovered.set(label);
     if (previous && previous !== label) this.hideIcon(previous);
     const icon = this.iconFor(label);
     if (!icon) return;
@@ -106,9 +99,8 @@ export class SiteFooterComponent implements OnChanges, AfterViewInit, OnDestroy 
   }
 
   leave(label: string): void {
-    if (this.hovered === label) {
-      this.hovered = null;
-      this.cdr.markForCheck();
+    if (this.hovered() === label) {
+      this.hovered.set(null);
     }
     this.hideIcon(label);
   }
@@ -123,8 +115,8 @@ export class SiteFooterComponent implements OnChanges, AfterViewInit, OnDestroy 
   }
 
   private iconFor(label: string | null): HTMLElement | undefined {
-    const index = this.links.findIndex((link) => link.label === label);
-    return index < 0 ? undefined : this.iconEls.get(index)?.nativeElement;
+    const index = this.links().findIndex((link) => link.label === label);
+    return index < 0 ? undefined : this.iconEls()[index]?.nativeElement;
   }
 
   ngOnDestroy(): void {

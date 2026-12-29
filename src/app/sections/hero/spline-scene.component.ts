@@ -1,14 +1,13 @@
-import { NgIf } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   ElementRef,
-  Input,
   NgZone,
   OnDestroy,
-  ViewChild,
+  input,
+  signal,
+  viewChild,
 } from '@angular/core';
 import type { Application } from '@splinetool/runtime';
 
@@ -16,11 +15,12 @@ import type { Application } from '@splinetool/runtime';
 @Component({
   selector: 'app-spline-scene',
   standalone: true,
-  imports: [NgIf],
   template: `
-    <div class="fallback" *ngIf="!runtimeLoaded && !failed"><span class="fallback__dot"></span></div>
+    @if (!runtimeLoaded() && !failed()) {
+      <span class="fallback__dot"></span>
+    }
     <div class="host">
-      <canvas #canvas [style.display]="sceneLoaded ? 'block' : 'none'"></canvas>
+      <canvas #canvas [style.display]="sceneLoaded() ? 'block' : 'none'"></canvas>
     </div>
   `,
   styles: [
@@ -54,20 +54,17 @@ import type { Application } from '@splinetool/runtime';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SplineSceneComponent implements AfterViewInit, OnDestroy {
-  @Input({ required: true }) scene!: string;
+  readonly scene = input.required<string>();
 
-  runtimeLoaded = false;
-  sceneLoaded = false;
-  failed = false;
+  readonly runtimeLoaded = signal(false);
+  readonly sceneLoaded = signal(false);
+  readonly failed = signal(false);
 
-  @ViewChild('canvas', { static: true }) private canvas!: ElementRef<HTMLCanvasElement>;
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private app?: Application;
   private destroyed = false;
 
-  constructor(
-    private readonly zone: NgZone,
-    private readonly cdr: ChangeDetectorRef,
-  ) {}
+  constructor(private readonly zone: NgZone) {}
 
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => void this.load());
@@ -77,22 +74,17 @@ export class SplineSceneComponent implements AfterViewInit, OnDestroy {
     try {
       const { Application } = await import('@splinetool/runtime');
       if (this.destroyed) return;
-      this.zone.run(() => this.mark(() => (this.runtimeLoaded = true)));
+      this.runtimeLoaded.set(true);
 
-      this.app = new Application(this.canvas.nativeElement, { renderOnDemand: true });
-      await this.app.load(this.scene);
+      this.app = new Application(this.canvas()!.nativeElement, { renderOnDemand: true });
+      await this.app.load(this.scene());
       if (this.destroyed) return;
       this.app.setBackgroundColor('transparent');
-      this.zone.run(() => this.mark(() => (this.sceneLoaded = true)));
+      this.sceneLoaded.set(true);
     } catch {
       // Network or WebGL failure: drop the loading dot and leave the column empty rather than breaking the hero.
-      if (!this.destroyed) this.zone.run(() => this.mark(() => (this.failed = true)));
+      if (!this.destroyed) this.failed.set(true);
     }
-  }
-
-  private mark(change: () => void): void {
-    change();
-    this.cdr.markForCheck();
   }
 
   ngOnDestroy(): void {

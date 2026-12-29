@@ -1,11 +1,12 @@
-import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ElementRef,
   NgZone,
-  ViewChild,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn } from '@angular/forms';
 
@@ -36,7 +37,7 @@ type FieldName = 'name' | 'email' | 'message';
 @Component({
   selector: 'app-contact',
   standalone: true,
-  imports: [NgFor, NgIf, NgTemplateOutlet, ReactiveFormsModule, IconComponent, MagneticDirective, SectionHeadingComponent, SectionObserverDirective, TextRevealDirective],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, IconComponent, MagneticDirective, SectionHeadingComponent, SectionObserverDirective, TextRevealDirective],
   templateUrl: './contact.component.html',
   styleUrls: ['./contact.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,13 +59,13 @@ export class ContactComponent {
   });
 
   /** Errors only show once the visitor has tried to send. */
-  submitted = false;
-  sending = false;
-  done: { title: string; text: string; viaEmailApp: boolean } | null = null;
+  readonly submitted = signal(false);
+  readonly sending = signal(false);
+  readonly done = signal<{ title: string; text: string; viaEmailApp: boolean } | null>(null);
 
-  @ViewChild('stage', { static: true }) private stage!: ElementRef<HTMLElement>;
-  @ViewChild('formEl', { static: true }) private formEl!: ElementRef<HTMLFormElement>;
-  @ViewChild('doneEl', { static: true }) private doneEl!: ElementRef<HTMLElement>;
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  private readonly formEl = viewChild<ElementRef<HTMLFormElement>>('formEl');
+  private readonly doneEl = viewChild<ElementRef<HTMLElement>>('doneEl');
 
   constructor(
     private readonly zone: NgZone,
@@ -76,14 +77,14 @@ export class ContactComponent {
   }
 
   showError(field: FieldName): boolean {
-    return this.submitted && this.form.controls[field].invalid;
+    return this.submitted() && this.form.controls[field].invalid;
   }
 
   async submit(): Promise<void> {
-    this.submitted = true;
+    this.submitted.set(true);
     if (this.form.invalid) {
       const first = (['name', 'email', 'message'] as FieldName[]).find((field) => this.form.controls[field].invalid);
-      this.formEl.nativeElement.querySelector<HTMLElement>(`#${first}`)?.focus();
+      this.formEl()!.nativeElement.querySelector<HTMLElement>(`#${first}`)?.focus();
       return;
     }
 
@@ -93,7 +94,7 @@ export class ContactComponent {
       const subject = `Portfolio enquiry from ${name}`;
       const body = `${message}\n\n— ${name} (${from})`;
       window.location.href = `mailto:${this.profile.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      this.finish({
+      this.done.set({
         title: 'Almost there.',
         text: 'Your email app should open with the message ready — just press send.',
         viaEmailApp: true,
@@ -101,7 +102,7 @@ export class ContactComponent {
       return;
     }
 
-    this.sending = true;
+    this.sending.set(true);
     this.form.disable();
     try {
       const response = await fetch(SITE_CONFIG.contactEndpoint, {
@@ -110,10 +111,10 @@ export class ContactComponent {
         body: JSON.stringify({ name, email: from, message }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      this.finish({ title: 'Message sent.', text: "I'll be in touch soon.", viaEmailApp: false });
+      this.done.set({ title: 'Message sent.', text: "I'll be in touch soon.", viaEmailApp: false });
     } catch {
       this.toasts.error("Couldn't send your message. Please try emailing directly.");
-      this.sending = false;
+      this.sending.set(false);
       this.form.enable();
       this.cdr.markForCheck();
     }
@@ -121,11 +122,11 @@ export class ContactComponent {
 
   /** Swap the form for the confirmation panel, keeping the column's height so nothing jumps. */
   private finish(done: { title: string; text: string; viaEmailApp: boolean }): void {
-    this.done = done;
+    this.done.set(done);
     this.cdr.markForCheck();
-    const stage = this.stage.nativeElement;
-    const form = this.formEl.nativeElement;
-    const panel = this.doneEl.nativeElement;
+    const stage = this.stage()!.nativeElement;
+    const form = this.formEl()!.nativeElement;
+    const panel = this.doneEl()!.nativeElement;
     stage.style.minHeight = `${form.offsetHeight}px`;
 
     if (this.media.reducedMotion.matches) {

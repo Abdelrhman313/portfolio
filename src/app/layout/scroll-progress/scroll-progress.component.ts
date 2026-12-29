@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, viewChild } from '@angular/core';
 
 import { gsap, ScrollTrigger } from '../../core/gsap';
 
@@ -31,7 +31,7 @@ import { gsap, ScrollTrigger } from '../../core/gsap';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ScrollProgressComponent implements AfterViewInit, OnDestroy {
-  @ViewChild('fill', { static: true }) private fill!: ElementRef<HTMLElement>;
+  private readonly fill = viewChild<ElementRef<HTMLElement>>('fill');
   private ctx?: gsap.Context;
 
   constructor(private readonly zone: NgZone) {}
@@ -39,7 +39,7 @@ export class ScrollProgressComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
       this.ctx = gsap.context(() => {
-        const fill = this.fill.nativeElement;
+        const fill = this.fill()!.nativeElement;
         gsap.set(fill, { scaleX: 0 });
         const setProgress = gsap.quickTo(fill, 'scaleX', { duration: 0.1, ease: 'none' });
         ScrollTrigger.create({ start: 'top top', end: 'bottom bottom', onUpdate: (self) => setProgress(self.progress) });

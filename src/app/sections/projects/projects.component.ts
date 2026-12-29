@@ -7,9 +7,9 @@ import {
   ElementRef,
   NgZone,
   OnDestroy,
-  QueryList,
-  ViewChild,
-  ViewChildren,
+  signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 
@@ -34,12 +34,12 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   readonly featured = FEATURED_PROJECT;
   readonly projects = PROJECTS;
   readonly headingLines = ['Selected', 'Projects'];
-  readonly hoverNone: boolean;
+  readonly hoverNone = signal(false);
 
-  isDesktop: boolean;
+  isDesktop = false;
 
-  @ViewChild('featuredWrap', { static: true }) private featuredWrap!: ElementRef<HTMLElement>;
-  @ViewChildren('row') private rowEls!: QueryList<ElementRef<HTMLElement>>;
+  private readonly featuredWrap = viewChild<ElementRef<HTMLElement>>('featuredWrap');
+  private readonly rowEls = viewChildren<ElementRef<HTMLElement>>('row');
 
   private readonly subscriptions = new Subscription();
   private ctx?: gsap.Context;
@@ -52,7 +52,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   ) {
     this.isDesktop = media.desktop.matches;
     // Like the reference, the magnetic wrapper only exists on hover-capable devices.
-    this.hoverNone = media.hoverNone.matches;
+    this.hoverNone.set(media.hoverNone.matches);
   }
 
   index(n: number): string {
@@ -75,7 +75,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     const reducedMotion = this.media.reducedMotion.matches;
-    const featured = this.featuredWrap.nativeElement;
+    const featured = this.featuredWrap()!.nativeElement;
 
     if (reducedMotion) {
       gsap.set(featured, { opacity: 1, y: 0 });
@@ -92,8 +92,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     }
     this.animateRows(reducedMotion);
 
-    // Rows switch between the desktop and mobile variants live; animate whichever is rendered.
-    this.subscriptions.add(this.rowEls.changes.subscribe(() => this.animateRows(this.media.reducedMotion.matches)));
     this.subscriptions.add(
       this.media.desktop.changes.subscribe((desktop) => {
         if (desktop === this.isDesktop) return;
@@ -105,7 +103,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
 
   private animateRows(reducedMotion: boolean): void {
     this.rowsCtx?.revert();
-    const rows = this.rowEls.map((ref) => ref.nativeElement);
+    const rows = this.rowEls().map((ref) => ref.nativeElement);
     if (reducedMotion) {
       gsap.set(rows, { opacity: 1, y: 0 });
       return;
