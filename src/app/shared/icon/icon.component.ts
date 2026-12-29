@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Input, OnChanges, Renderer2, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Renderer2, input, viewChild } from '@angular/core';
 
 // Lucide icons (https://lucide.dev, ISC license) — the set the reference uses.
 const ICONS = {
@@ -15,7 +15,7 @@ const ICONS = {
   phone:
     '<path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>',
   'map-pin':
-    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   'octagon-x':
     '<path d="m15 9-6 6"/><path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="m9 9 6 6"/>',
 };
@@ -30,14 +30,14 @@ export type IconName = keyof typeof ICONS;
   styles: [':host { display: contents; } svg { width: var(--icon-size, 16px); height: var(--icon-size, 16px); }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class IconComponent implements OnChanges {
-  @Input({ required: true }) name!: IconName;
-  @ViewChild('svg', { static: true }) private svg!: ElementRef<SVGElement>;
+export class IconComponent {
+  readonly name = input.required<IconName>();
+  private readonly svg = viewChild<ElementRef<SVGElement>>('svg');
 
   constructor(private readonly renderer: Renderer2) {}
 
-  ngOnChanges(): void {
+  ngAfterViewInit(): void {
     // The markup is a trusted constant from the table above.
-    this.renderer.setProperty(this.svg.nativeElement, 'innerHTML', ICONS[this.name]);
+    this.renderer.setProperty(this.svg()!.nativeElement, 'innerHTML', ICONS[this.name()]);
   }
 }

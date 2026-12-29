@@ -1,4 +1,4 @@
-import { AfterViewInit, Directive, ElementRef, Input, NgZone, OnDestroy } from '@angular/core';
+import { AfterViewInit, Directive, ElementRef, NgZone, OnDestroy, input } from '@angular/core';
 
 import { gsap } from '../core/gsap';
 import { MediaService } from '../core/media.service';
@@ -6,7 +6,7 @@ import { MediaService } from '../core/media.service';
 /** Fades and lifts the host's children in when it scrolls into view. */
 @Directive({ selector: '[appTextReveal]', standalone: true })
 export class TextRevealDirective implements AfterViewInit, OnDestroy {
-  @Input() revealDelay = 0;
+  readonly revealDelay = input(0);
 
   private ctx?: gsap.Context;
 
@@ -33,7 +33,7 @@ export class TextRevealDirective implements AfterViewInit, OnDestroy {
             stagger: 0.06,
             duration: 0.7,
             ease: 'power3.out',
-            delay: this.revealDelay,
+            delay: this.revealDelay(),
             scrollTrigger: { trigger: this.host.nativeElement, start: 'top 80%' },
           },
         );

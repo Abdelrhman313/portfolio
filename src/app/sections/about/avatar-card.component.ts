@@ -1,13 +1,13 @@
-import { NgIf } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  Input,
   NgZone,
   OnDestroy,
-  ViewChild,
+  input,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import { gsap } from '../../core/gsap';
@@ -17,25 +17,25 @@ import { MediaService } from '../../core/media.service';
 @Component({
   selector: 'app-avatar-card',
   standalone: true,
-  imports: [NgIf],
   template: `
     <div class="avatar" #card>
-      <div class="avatar__placeholder" [attr.aria-hidden]="loaded">
-        <span>{{ initials }}</span>
+      <div class="avatar__placeholder" [attr.aria-hidden]="loaded()">
+        <span>{{ initials() }}</span>
       </div>
-      <img
-        *ngIf="!failed"
-        class="avatar__img"
-        [class.is-loaded]="loaded"
-        [src]="src"
-        [alt]="alt"
-        width="400"
-        height="400"
-        loading="lazy"
-        decoding="async"
-        (load)="loaded = true"
-        (error)="failed = true"
-      />
+      @if (!failed()) {
+        <img
+          class="avatar__img"
+          [class.is-loaded]="loaded()"
+          [src]="src()"
+          [alt]="alt()"
+          width="400"
+          height="400"
+          loading="lazy"
+          decoding="async"
+          (load)="loaded.set(true)"
+          (error)="failed.set(true)"
+        />
+      }
     </div>
   `,
   styles: [
@@ -85,14 +85,14 @@ import { MediaService } from '../../core/media.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AvatarCardComponent implements AfterViewInit, OnDestroy {
-  @Input({ required: true }) src!: string;
-  @Input({ required: true }) alt!: string;
-  @Input({ required: true }) initials!: string;
+  readonly src = input.required<string>();
+  readonly alt = input.required<string>();
+  readonly initials = input.required<string>();
 
-  loaded = false;
-  failed = false;
+  readonly loaded = signal(false);
+  readonly failed = signal(false);
 
-  @ViewChild('card', { static: true }) private card!: ElementRef<HTMLElement>;
+  private readonly card = viewChild<ElementRef<HTMLElement>>('card');
   private ctx?: gsap.Context;
 
   constructor(
@@ -101,7 +101,7 @@ export class AvatarCardComponent implements AfterViewInit, OnDestroy {
   ) {}
 
   ngAfterViewInit(): void {
-    const card = this.card.nativeElement;
+    const card = this.card()!.nativeElement;
     if (this.media.reducedMotion.matches) return;
     this.zone.runOutsideAngular(() => {
       this.ctx = gsap.context(() => {

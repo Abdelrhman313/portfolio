@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Input, NgZone, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, input, viewChild } from '@angular/core';
 
 import { MediaService } from '../../core/media.service';
 
@@ -59,9 +59,9 @@ void main() {
 })
 export class ShaderBackgroundComponent implements AfterViewInit, OnDestroy {
   /** Hero scroll progress (0–1), written by the hero's ScrollTrigger. */
-  @Input() progress = { value: 0 };
+  readonly progress = input<{ value: number }>({ value: 0 });
 
-  @ViewChild('canvas', { static: true }) private canvas!: ElementRef<HTMLCanvasElement>;
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private cleanup?: () => void;
 
   constructor(
@@ -74,7 +74,7 @@ export class ShaderBackgroundComponent implements AfterViewInit, OnDestroy {
   }
 
   private start(): void {
-    const canvas = this.canvas.nativeElement;
+    const canvas = this.canvas()!.nativeElement;
     const gl = canvas.getContext('webgl');
     if (!gl) return;
 
@@ -108,7 +108,7 @@ export class ShaderBackgroundComponent implements AfterViewInit, OnDestroy {
     const render = (now: number) => {
       gl.uniform1f(uTime, (now - startedAt) / 1000);
       gl.uniform2f(uResolution, canvas.width, canvas.height);
-      gl.uniform1f(uScroll, this.progress.value);
+      gl.uniform1f(uScroll, this.progress()?.value ?? 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     // Reduced motion: a single still frame, redrawn only when a resize clears the canvas.

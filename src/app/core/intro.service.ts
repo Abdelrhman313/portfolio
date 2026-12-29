@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { Observable, ReplaySubject } from 'rxjs';
 
 import { MediaService } from './media.service';
@@ -28,19 +28,24 @@ function writeFlag(): void {
 @Injectable({ providedIn: 'root' })
 export class IntroService {
   /** The preloader runs once per tab session, and never with reduced motion. */
-  readonly showPreloader: boolean;
+  readonly showPreloader = signal(false);
 
   private readonly ready = new ReplaySubject<void>(1);
   readonly ready$: Observable<void> = this.ready.asObservable();
 
   constructor(media: MediaService) {
     const seen = readFlag();
-    this.showPreloader = !seen && !media.reducedMotion.matches;
-    if (!this.showPreloader) {
+    this.showPreloader = signal(!seen && !media.reducedMotion.matches);
+    if (!this.showPreloader()) {
       // Unlike the reference, reduced motion also releases the hero here, so it never stays blank.
       writeFlag();
       this.ready.next();
     }
+  }
+
+  /** Hides the preloader DOM once its curtain animation is done. */
+  hidePreloader(): void {
+    this.showPreloader.set(false);
   }
 
   /** The preloader content has faded out and the curtain starts lifting. */
@@ -51,5 +56,6 @@ export class IntroService {
   /** The curtain is gone; later visits in this tab skip the preloader. */
   complete(): void {
     writeFlag();
+    this.ready.next();
   }
 }

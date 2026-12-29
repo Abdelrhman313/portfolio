@@ -35,7 +35,7 @@ export class ToasterComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.subscription = this.toasts.toasts$.subscribe((list) => {
+    this.subscription = this.toasts.toasts$.subscribe((list: Toast[]) => {
       this.views = this.views.filter((view) => list.some((toast) => toast.id === view.id));
       for (const toast of list) {
         if (this.views.some((view) => view.id === toast.id)) continue;

@@ -3,12 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  EventEmitter,
-  Input,
   NgZone,
   OnDestroy,
-  Output,
-  ViewChild,
+  input,
+  output,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import { gsap } from '../../core/gsap';
@@ -27,20 +27,20 @@ const MIN_DURATION_MS = 5500;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PreloaderComponent implements AfterViewInit, OnDestroy {
-  @Input({ required: true }) initials!: string;
-  @Input({ required: true }) avatar!: string;
-  @Output() readonly finished = new EventEmitter<void>();
+  readonly initials = input.required<string>();
+  readonly avatar = input.required<string>();
+  readonly finished = output<void>();
 
-  @ViewChild('root', { static: true }) private root!: ElementRef<HTMLElement>;
-  @ViewChild('ring', { static: true }) private ring!: ElementRef<HTMLElement>;
-  @ViewChild('ringDash', { static: true }) private ringDash!: ElementRef<HTMLElement>;
-  @ViewChild('monogram', { static: true }) private monogram!: ElementRef<HTMLElement>;
-  @ViewChild('rule', { static: true }) private rule!: ElementRef<HTMLElement>;
-  @ViewChild('title', { static: true }) private title!: ElementRef<HTMLElement>;
-  @ViewChild('subtitle', { static: true }) private subtitle!: ElementRef<HTMLElement>;
-  @ViewChild('progressRow', { static: true }) private progressRow!: ElementRef<HTMLElement>;
-  @ViewChild('bar', { static: true }) private bar!: ElementRef<HTMLElement>;
-  @ViewChild('percent', { static: true }) private percent!: ElementRef<HTMLElement>;
+  private readonly root = viewChild<ElementRef<HTMLElement>>('root');
+  private readonly ring = viewChild<ElementRef<HTMLElement>>('ring');
+  private readonly ringDash = viewChild<ElementRef<HTMLElement>>('ringDash');
+  private readonly monogram = viewChild<ElementRef<HTMLElement>>('monogram');
+  private readonly rule = viewChild<ElementRef<HTMLElement>>('rule');
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  private readonly subtitle = viewChild<ElementRef<HTMLElement>>('subtitle');
+  private readonly progressRow = viewChild<ElementRef<HTMLElement>>('progressRow');
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+  private readonly percent = viewChild<ElementRef<HTMLElement>>('percent');
 
   private destroyed = false;
   private timeline?: gsap.core.Timeline;
@@ -59,15 +59,15 @@ export class PreloaderComponent implements AfterViewInit, OnDestroy {
   }
 
   private play(): void {
-    const ring = this.ring.nativeElement;
-    const dash = this.ringDash.nativeElement;
-    const monogram = this.monogram.nativeElement;
-    const rule = this.rule.nativeElement;
-    const title = this.title.nativeElement;
-    const subtitle = this.subtitle.nativeElement;
-    const row = this.progressRow.nativeElement;
-    const bar = this.bar.nativeElement;
-    const percent = this.percent.nativeElement;
+    const ring = this.ring()!.nativeElement;
+    const dash = this.ringDash()!.nativeElement;
+    const monogram = this.monogram()!.nativeElement;
+    const rule = this.rule()!.nativeElement;
+    const title = this.title()!.nativeElement;
+    const subtitle = this.subtitle()!.nativeElement;
+    const row = this.progressRow()!.nativeElement;
+    const bar = this.bar()!.nativeElement;
+    const percent = this.percent()!.nativeElement;
 
     const loaded = new Promise<void>((resolve) =>
       document.readyState === 'complete' ? resolve() : window.addEventListener('load', () => resolve(), { once: true }),
@@ -110,15 +110,15 @@ export class PreloaderComponent implements AfterViewInit, OnDestroy {
   }
 
   private finish(counter: { value: number }, showCount: () => void, content: HTMLElement[]): void {
-    const dash = this.ringDash.nativeElement;
-    gsap.to(this.bar.nativeElement, { scaleX: 1, duration: 0.5, ease: 'power2.in' });
+    const dash = this.ringDash()!.nativeElement;
+    gsap.to(this.bar()!.nativeElement, { scaleX: 1, duration: 0.5, ease: 'power2.in' });
     gsap.to(counter, {
       value: 100,
       duration: 0.5,
       ease: 'power2.in',
       onUpdate: showCount,
       onComplete: () => {
-        this.percent.nativeElement.textContent = '100%';
+        this.percent()!.nativeElement.textContent = '100%';
       },
     });
     // Let the dashed ring finish its turn and settle into a solid ring.
@@ -142,7 +142,7 @@ export class PreloaderComponent implements AfterViewInit, OnDestroy {
         onComplete: () => {
           this.intro.release();
           this.smoothScroll.start();
-          gsap.to(this.root.nativeElement, {
+          gsap.to(this.root()!.nativeElement, {
             y: '-100vh',
             duration: 1,
             ease: 'power4.inOut',

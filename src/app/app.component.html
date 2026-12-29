@@ -1,9 +1,10 @@
-<app-preloader
-  *ngIf="showPreloader"
-  [initials]="profile.initials"
-  avatar="assets/images/avatar-sm.webp"
-  (finished)="showPreloader = false"
-/>
+@if (intro.showPreloader()) {
+  <app-preloader
+    [initials]="profile.initials"
+    [avatar]="'assets/images/avatar-sm.webp'"
+    (finished)="intro.hidePreloader()"
+  />
+}
 <app-scroll-progress />
 <app-custom-cursor />
 <a href="#main-content" class="skip-link">Skip to content</a>

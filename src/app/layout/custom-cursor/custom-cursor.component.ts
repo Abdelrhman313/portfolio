@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, viewChild } from '@angular/core';
 
 import { gsap } from '../../core/gsap';
 import { MediaService } from '../../core/media.service';
@@ -39,7 +39,7 @@ const BLOB_SHAPES = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomCursorComponent implements AfterViewInit, OnDestroy {
-  @ViewChild('cursor', { static: true }) private cursor!: ElementRef<HTMLElement>;
+  private readonly cursor = viewChild<ElementRef<HTMLElement>>('cursor');
   private cleanup?: () => void;
 
   constructor(
@@ -49,7 +49,7 @@ export class CustomCursorComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     if (this.media.coarsePointer) return;
-    const el = this.cursor.nativeElement;
+    const el = this.cursor()!.nativeElement;
 
     this.zone.runOutsideAngular(() => {
       el.style.opacity = '1';
